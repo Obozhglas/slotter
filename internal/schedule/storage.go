@@ -37,3 +37,16 @@ func (f FileStorage) Load() ([]Slot, error) {
 	}
 	return slots, nil
 }
+
+type MemoryStorage struct {
+	slots []Slot
+}
+
+func (m *MemoryStorage) Load() ([]Slot, error) {
+	return m.slots, nil
+}
+
+func (m *MemoryStorage) Save(slots []Slot) error {
+	m.slots = slots
+	return nil
+}
