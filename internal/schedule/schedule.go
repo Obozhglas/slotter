@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 )
 
@@ -69,35 +70,21 @@ func checkTime(t string) error {
 	return nil
 }
 
-func (s *Schedule) find(t string) int {
-	for i := range s.slots {
-		if s.slots[i].Time == t {
-			return i
-		}
-	}
-	return -1
+func (s *Schedule) search(t string) (int, bool) {
+	return slices.BinarySearchFunc(s.slots, minutes(t), func(sl Slot, m int) int {
+		return minutes(sl.Time) - m
+	})
 }
 
 func (s *Schedule) Add(t string) error {
 	if err := checkTime(t); err != nil {
 		return err
 	}
-	if s.find(t) != -1 {
+	i, found := s.search(t)
+	if found {
 		return &TimeError{Time: t, Err: ErrExists}
 	}
-
-	pos := len(s.slots)
-	for i := range s.slots {
-		if minutes(s.slots[i].Time) > minutes(t) {
-			pos = i
-			break
-		}
-	}
-	s.slots = append(s.slots, Slot{})
-	for j := len(s.slots) - 1; j > pos; j-- {
-		s.slots[j] = s.slots[j-1]
-	}
-	s.slots[pos] = Slot{Time: t}
+	s.slots = slices.Insert(s.slots, i, Slot{Time: t})
 	return nil
 }
 
@@ -105,8 +92,8 @@ func (s *Schedule) Book(t, client string) error {
 	if err := checkTime(t); err != nil {
 		return err
 	}
-	i := s.find(t)
-	if i == -1 {
+	i, found := s.search(t)
+	if !found {
 		return &TimeError{Time: t, Err: ErrNotFound}
 	}
 	if s.slots[i].Client != "" {
@@ -120,8 +107,8 @@ func (s *Schedule) Cancel(t string) (string, error) {
 	if err := checkTime(t); err != nil {
 		return "", err
 	}
-	i := s.find(t)
-	if i == -1 {
+	i, found := s.search(t)
+	if !found {
 		return "", &TimeError{Time: t, Err: ErrNotFound}
 	}
 	client := s.slots[i].Client
@@ -139,15 +126,15 @@ func (s *Schedule) Move(from, to string) (string, error) {
 	if err := checkTime(to); err != nil {
 		return "", err
 	}
-	i := s.find(from)
-	if i == -1 {
+	i, found := s.search(from)
+	if !found {
 		return "", &TimeError{Time: from, Err: ErrNotFound}
 	}
 	if s.slots[i].Client == "" {
 		return "", &TimeError{Time: from, Err: ErrNoClient}
 	}
-	j := s.find(to)
-	if j == -1 {
+	j, found := s.search(to)
+	if !found {
 		return "", &TimeError{Time: to, Err: ErrNotFound}
 	}
 	if s.slots[j].Client != "" {
